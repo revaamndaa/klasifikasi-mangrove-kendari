@@ -1,0 +1,255 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>:root{color-scheme:light}body{margin:0}</style>
+<title>Simulator rehabilitasi mangrove</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Simulasi sederhana saran rehabilitasi hutan mangrove Kendari. Pengguna memilih kondisi mangrove, tingkat keyakinan hasil pemetaan satelit, dan kadar air lokasi, lalu mendapat saran langkah perbaikan beserta alasannya. Bahasa awam, tampilan hijau, terang dan gelap. Prototipe dari penelitian klasifikasi mangrove dengan Extra Trees dan CatBoost.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: kiri = isian sederhana. Kanan = saran utama dulu, lalu alasan dalam kalimat, lalu rincian hitungan yang bisa dibuka. */
+:root{
+  --bg:#f3f6f1; --surface:#ffffff; --surface2:#eaf0e7; --fg:#14231b; --muted:#56655c; --line:#d3ddd0;
+  --accent:#1f6b4a; --accent-fg:#ffffff; --accent-soft:#d6ebdd;
+  --baik:#2e8b6e; --sedang:#b98a14; --rusak:#c8553d;
+  --warn-bg:#fbf1d6; --warn-fg:#5c4508; --warn-line:#e6d08a;
+  --font-display:"Space Grotesk","Inter",system-ui,sans-serif; --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a14; --surface:#16251c; --surface2:#1d3024; --fg:#e6efe8; --muted:#9fb3a6; --line:#2a4033;
+    --accent:#6fcf97; --accent-fg:#0c1a12; --accent-soft:#1f3a2b;
+    --baik:#5cc2a0; --sedang:#e3b448; --rusak:#e0795f;
+    --warn-bg:#33290c; --warn-fg:#f0dc9c; --warn-line:#5d4b17; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a14; --surface:#16251c; --surface2:#1d3024; --fg:#e6efe8; --muted:#9fb3a6; --line:#2a4033;
+  --accent:#6fcf97; --accent-fg:#0c1a12; --accent-soft:#1f3a2b;
+  --baik:#5cc2a0; --sedang:#e3b448; --rusak:#e0795f;
+  --warn-bg:#33290c; --warn-fg:#f0dc9c; --warn-line:#5d4b17; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header h1{font-family:var(--font-display);font-size:clamp(1.5rem,3vw,2rem);line-height:1.15;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:62ch}
+.warn{background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-line);border-radius:10px;padding:10px 14px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:20px;min-width:0}
+h2{font-family:var(--font-display);font-size:1.1rem;margin:0}
+h3{font-family:var(--font-display);font-size:.98rem;margin:0 0 6px}
+.field{display:flex;flex-direction:column;gap:8px}
+.label{font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.label output{font-family:var(--font-display);font-size:17px}
+.hint{font-size:14px;color:var(--muted)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg>span{position:relative;display:flex}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;cursor:pointer;font-weight:500;background:var(--surface2);display:flex;flex-direction:column;gap:2px;align-items:center}
+.seg label i{width:10px;height:10px;border-radius:50%;display:block}
+.seg label small{font-size:12px;color:var(--muted);font-weight:400}
+.seg input:checked + label{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);background:var(--accent-soft)}
+.seg input:focus-visible + label{outline:2px solid var(--fg);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);padding:7px 13px;font-size:14px}
+button:hover{border-color:var(--accent)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.result{border:1px solid var(--accent);background:var(--accent-soft);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.result.alt{border-color:var(--line);background:var(--surface2)}
+.result .kicker{font-size:13px;color:var(--muted);font-weight:600}
+.result strong{font-family:var(--font-display);font-size:1.35rem;line-height:1.25;text-wrap:balance}
+.meter{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.meter b{font-family:var(--font-display);font-size:2rem;font-variant-numeric:tabular-nums}
+.meter span{font-size:14px;color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--surface);overflow:hidden}
+.bar>div{height:100%;background:var(--accent);border-radius:99px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.why p{margin:0 0 8px}
+.why ul{margin:0;padding-left:1.2em}
+details{border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
+summary{cursor:pointer;padding:12px 14px;font-weight:600;font-family:var(--font-display)}
+details>div{padding:0 14px 14px;display:flex;flex-direction:column;gap:12px}
+.rule{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+.rule.off{opacity:.6}
+.rule .id{font-family:var(--font-display);font-weight:700;color:var(--accent)}
+.rule.off .id{color:var(--muted)}
+.rule .txt{min-width:0}
+.rule .sum{grid-column:2;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rule .sum b{color:var(--fg)}
+.tag{display:inline-block;white-space:nowrap;font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);margin-left:6px;vertical-align:1px}
+.tag.on{background:var(--accent-soft);border-color:var(--accent)}
+.calc{font-variant-numeric:tabular-nums;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:15px;overflow-wrap:anywhere}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:15px}
+dt{font-weight:600} dd{margin:0;color:var(--muted)}
+.foot{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:8px}
+.theme{align-self:flex-start}
+@media (prefers-reduced-motion:no-preference){.bar>div{transition:width .25s ease}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Simulator rekomendasi rehabilitasi mangrove</h1>
+    <p>Pilih kondisi sepetak hutan mangrove, lalu lihat langkah perbaikan yang disarankan dan alasannya. Tidak perlu paham istilah teknis.</p>
+  </header>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="in">
+      <h2 id="in">1. Isi kondisi lokasi</h2>
+
+      <fieldset class="field" style="border:0;padding:0;margin:0">
+        <legend class="label" style="padding:0;margin-bottom:8px">Kondisi mangrove menurut pemetaan satelit</legend>
+        <div class="seg">
+          <span><input type="radio" name="kelas" id="k-baik" value="baik"><label for="k-baik"><i style="background:var(--baik)"></i>Baik<small>tajuk rapat</small></label></span>
+          <span><input type="radio" name="kelas" id="k-sedang" value="sedang"><label for="k-sedang"><i style="background:var(--sedang)"></i>Sedang<small>agak jarang</small></label></span>
+          <span><input type="radio" name="kelas" id="k-rusak" value="rusak" checked><label for="k-rusak"><i style="background:var(--rusak)"></i>Rusak<small>tajuk jarang</small></label></span>
+        </div>
+        <span class="hint">Menurut aturan kehutanan: baik bila tajuk menutup lebih dari 75%, rusak bila kurang dari 50%.</span>
+      </fieldset>
+
+      <div class="field">
+        <label class="label" for="prob">Seberapa yakin pemetaan itu? <output id="probOut">82%</output></label>
+        <input type="range" id="prob" min="34" max="100" step="1" value="82">
+        <div class="ends"><span>kurang yakin</span><span>sangat yakin</span></div>
+      </div>
+
+      <div class="field">
+        <label class="label" for="ndwi">Kadar air di lokasi <output id="ndwiOut">Relatif kering</output></label>
+        <input type="range" id="ndwi" min="-90" max="-20" step="1" value="-60">
+        <div class="ends"><span>lebih kering</span><span>lebih tergenang</span></div>
+        <span class="hint">Diukur dari satelit dengan indeks NDWI (nilai saat ini <span id="ndwiNum">−0,60</span>). Batas kering dan tergenang di sini −0,56, yaitu nilai tengah kotak yang rusak.</span>
+      </div>
+
+      <div class="field">
+        <span class="label">Coba contoh</span>
+        <div class="chips">
+          <button type="button" data-p="rusak|82|-60">Contoh di paper</button>
+          <button type="button" data-p="rusak|74|-48">Rusak dan tergenang</button>
+          <button type="button" data-p="sedang|55|-64">Sedang</button>
+          <button type="button" data-p="baik|90|-70">Baik</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="out" aria-live="polite">
+      <h2 id="out">2. Saran untuk lokasi ini</h2>
+      <div id="result" class="stack"></div>
+
+      <div class="why">
+        <h3>Mengapa saran ini?</h3>
+        <div id="why"></div>
+      </div>
+
+      <details>
+        <summary>Lihat cara menghitungnya</summary>
+        <div>
+          <p class="hint" style="margin:0">Ada lima aturan. Aturan yang cocok dengan kondisi lokasi akan menyala, lalu bobotnya dikalikan tingkat keyakinan pemetaan.</p>
+          <div id="rules" class="stack"></div>
+          <div id="combine" class="stack"></div>
+        </div>
+      </details>
+
+      <details>
+        <summary>Arti istilah</summary>
+        <div>
+          <dl>
+            <dt>Tingkat keyakinan saran</dt><dd>Seberapa kuat dasar saran ini, dari 0% sampai 100%. Ini bukan peluang berhasil di lapangan.</dd>
+            <dt>Bobot aturan</dt><dd>Perkiraan seberapa dapat dipercaya sebuah aturan. Di sini masih angka contoh.</dd>
+            <dt>NDWI</dt><dd>Angka dari citra satelit yang menunjukkan seberapa banyak air di suatu tempat.</dd>
+            <dt>Menyala</dt><dd>Aturan itu cocok dengan kondisi yang Anda isi.</dd>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+
+  <div class="foot">
+    <span>Dibuat dari penelitian pemetaan kondisi mangrove di pesisir Kendari dengan citra satelit terbuka dan pembelajaran mesin.</span>
+    <button type="button" class="theme" id="theme">Mode gelap</button>
+  </div>
+</div>
+
+<script>
+const THR = -0.56;
+const RULES = [
+  {id:'R1', jika:'Kondisi rusak', maka:'Tanam bibit mangrove (rehabilitasi aktif)', grup:'Tanam bibit mangrove', cfh:0.80, ok:f=>f.kelas==='rusak'},
+  {id:'R2', jika:'Kondisi rusak dan lokasi relatif kering', maka:'Tanam bibit, karena tanah tidak terendam berlebihan', grup:'Tanam bibit mangrove', cfh:0.60, ok:f=>f.kelas==='rusak' && !f.high},
+  {id:'R3', jika:'Kondisi rusak dan lokasi tergenang', maka:'Perbaiki aliran air lebih dulu sebelum menanam', grup:'Perbaiki aliran air sebelum menanam', cfh:0.70, ok:f=>f.kelas==='rusak' && f.high},
+  {id:'R4', jika:'Kondisi sedang', maka:'Perkaya jenis tanaman dan sulam yang mati', grup:'Perkaya jenis dan sulam tanaman', cfh:0.70, ok:f=>f.kelas==='sedang'},
+  {id:'R5', jika:'Kondisi baik', maka:'Jaga dan pantau secara berkala', grup:'Jaga dan pantau secara berkala', cfh:0.90, ok:f=>f.kelas==='baik'},
+];
+const $ = id => document.getElementById(id);
+const nf = (v,d=3) => v.toFixed(d).replace('.',',').replace('-','−');
+const pc = v => (v*100).toFixed(1).replace('.',',')+'%';
+
+function state(){
+  const kelas = document.querySelector('input[name=kelas]:checked').value;
+  const p = parseInt($('prob').value,10)/100, ndwi = parseInt($('ndwi').value,10)/100;
+  return {kelas, p, ndwi, high: ndwi > THR};
+}
+
+function render(){
+  const f = state();
+  $('probOut').textContent = Math.round(f.p*100)+'%';
+  $('ndwiOut').textContent = f.high ? 'Relatif tergenang' : 'Relatif kering';
+  $('ndwiNum').textContent = nf(f.ndwi,2);
+
+  const fired = [];
+  $('rules').innerHTML = RULES.map(r=>{
+    const on = r.ok(f), cf = r.cfh*f.p;
+    if(on) fired.push({...r, cf});
+    return '<div class="rule '+(on?'on':'off')+'"><span class="id">'+r.id+'</span>'+
+      '<div class="txt"><b>Jika</b> '+r.jika.toLowerCase()+', <b>maka</b> '+r.maka.toLowerCase()+
+      '<span class="tag '+(on?'on':'')+'">'+(on?'menyala':'tidak cocok')+'</span></div>'+
+      '<div class="sum">Bobot aturan '+nf(r.cfh,2)+(on?' × keyakinan '+nf(f.p,2)+' = <b>'+nf(cf)+'</b>':'')+'</div></div>';
+  }).join('');
+
+  const groups = {};
+  fired.forEach(r=>{ (groups[r.grup] = groups[r.grup] || []).push(r); });
+  const out = [], notes = [];
+  Object.entries(groups).forEach(([g, rs])=>{
+    rs.sort((a,b)=>b.cf-a.cf);
+    let cf = rs[0].cf;
+    if(rs.length>1){
+      const a = cf;
+      for(let i=1;i<rs.length;i++){ cf = cf + rs[i].cf*(1-cf); }
+      notes.push('<div class="calc"><b>'+g+'</b><br>'+nf(a)+' + '+nf(rs[1].cf)+' × (1 − '+nf(a)+') = <b>'+nf(cf)+'</b></div>');
+    }
+    out.push({grup:g, cf, rs});
+  });
+  out.sort((a,b)=>b.cf-a.cf);
+
+  $('combine').innerHTML = notes.length
+    ? '<p class="hint" style="margin:0">Dua aturan menyarankan hal yang sama, jadi keyakinannya digabung supaya saling menguatkan:</p>'+notes.join('')
+    : '<p class="hint" style="margin:0">Tidak ada dua aturan yang menyarankan hal yang sama, jadi tidak ada yang digabung.</p>';
+
+  $('result').innerHTML = out.map((o,i)=>
+    '<div class="result '+(i?'alt':'')+'"><span class="kicker">'+(i?'Bisa dipertimbangkan juga':'Saran utama')+'</span>'+
+    '<strong>'+o.grup+'</strong>'+
+    '<div class="meter"><b>'+pc(o.cf)+'</b><span>tingkat keyakinan saran</span></div>'+
+    '<div class="bar"><div style="width:'+Math.min(o.cf,1)*100+'%"></div></div></div>'
+  ).join('');
+
+  const air = f.high ? 'relatif tergenang' : 'relatif kering';
+  let why = '<p>Pemetaan satelit menilai lokasi ini <b>'+f.kelas+'</b> dengan keyakinan <b>'+Math.round(f.p*100)+'%</b>';
+  why += f.kelas==='rusak' ? ', dan lokasinya '+air+'.</p>' : '.</p>';
+  why += '<ul>'+fired.map(r=>'<li><b>'+r.id+'</b>: '+r.jika.toLowerCase()+' → '+r.maka.toLowerCase()+'.</li>').join('')+'</ul>';
+  if(out.some(o=>o.rs.length>1)) why += '<p style="margin-top:8px">Dua aturan sama-sama menyarankan menanam, jadi keyakinannya lebih tinggi daripada satu aturan saja.</p>';
+  if(out.length>1) why += '<p style="margin-top:8px">Pada lokasi rusak yang tergenang, aturan menyarankan memperbaiki aliran air lebih dulu sebelum menanam.</p>';
+  $('why').innerHTML = why;
+}
+
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',render));
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{
+  const [k,p,n] = b.dataset.p.split('|');
+  document.getElementById('k-'+k).checked = true; $('prob').value = p; $('ndwi').value = n; render();
+}));
+const isDark = () => { const r = document.documentElement; return r.dataset.theme ? r.dataset.theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+const themeLabel = () => { $('theme').textContent = isDark() ? 'Mode terang' : 'Mode gelap'; };
+$('theme').addEventListener('click',()=>{ document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; themeLabel(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeLabel);
+themeLabel();
+render();
+</script>
+</html>
