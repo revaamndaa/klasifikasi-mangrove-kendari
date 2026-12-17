@@ -9,7 +9,7 @@ Repositori ini adalah bagian dari Riset:
 ## Status
 
 - Klasifikasi (Extra Trees dan CatBoost): selesai dan dievaluasi.
-- Aturan rehabilitasi Forward Chaining + Certainty Factor: **dalam pengerjaan**, belum ada di repositori ini.
+- Aturan rehabilitasi Forward Chaining + Certainty Factor.
 
 ## Ringkasan
 
@@ -67,10 +67,6 @@ Catatan: dengan 276 sampel, galat baku akurasi sekitar 0,03, sehingga selisih ke
 ## Data
 
 Citra berasal dari Copernicus Sentinel-1 dan Sentinel-2 (ESA) melalui Google Earth Engine. Label dan nilai fitur per kotak ada pada folder `data/`.
-
-## Lisensi
-
-[Pilih lisensi, misalnya MIT untuk kode dan CC BY 4.0 untuk data, lalu tambahkan berkas `LICENSE`.]
 
 ## Kontak
 
