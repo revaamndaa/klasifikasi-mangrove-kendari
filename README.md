@@ -2,7 +2,7 @@
 
 Klasifikasi kondisi mangrove (baik, sedang, rusak) di pesisir Kota Kendari, Sulawesi Tenggara, menggunakan **Extra Trees** dan **CatBoost** dengan fitur dari citra **Sentinel-2** dan **Sentinel-1**, serta rancangan aturan rehabilitasi **Forward Chaining Certainty Factor**.
 
-Repositori ini adalah bagian dari skripsi:
+Repositori ini adalah bagian dari Riset:
 
 > Reva Aurel Amanda. *Klasifikasi Kondisi Ekosistem Mangrove di Pesisir Kendari dengan Extra Trees dan CatBoost serta Aturan Rehabilitasi Forward Chaining Certainty Factor.* Jurusan Teknik Informatika, Universitas Halu Oleo, Kendari. Pembimbing: Rizal Adi Saputra, S.T., M.Kom.
 
